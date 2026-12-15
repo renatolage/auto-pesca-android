@@ -1,7 +1,6 @@
 package br.autopesca
 import android.app.*
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -40,15 +39,15 @@ class CaptureService:Service(){
    projection!!.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopSelf()}},main)
    worker=HandlerThread("fish-vision").apply{start()};val handler=Handler(worker!!.looper)
    reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);val detector=Detector();val resultDetector=ResultDetector();var engine=Engine();var seenGeneration=-1;var entered=false;var boot=SystemClock.elapsedRealtime();running=true
-   var raw:Bitmap?=null;var frameCount=0;var totalNs=0L;var windowStart=SystemClock.elapsedRealtimeNanos()
+   var frameCount=0;var totalNs=0L;var windowStart=SystemClock.elapsedRealtimeNanos()
    latencyMs=i?.getIntExtra("latency",50)?.coerceIn(0,150)?:50
    panel=FloatingPanel(this,wm,w,h,{if(suspended)resumeRun() else pauseRun()},{suspended=true;running=false;stopSelf()})
    panel!!.show();refresh()
    reader!!.setOnImageAvailableListener({r->
     val im=try{r.acquireLatestImage()}catch(e:Exception){null}
-    if(im!=null){try{if(running&&!suspended){val token=generation;if(token!=seenGeneration){engine=Engine(latencyMs/1000.0);seenGeneration=token;entered=false;boot=SystemClock.elapsedRealtime();frameCount=0;totalNs=0L;windowStart=SystemClock.elapsedRealtimeNanos()};val p=im.planes[0];val padded=p.rowStride/p.pixelStride;if(raw?.width!=padded){raw?.recycle();raw=Bitmap.createBitmap(padded,h,Bitmap.Config.ARGB_8888)};val source=raw!!;p.buffer.rewind();source.copyPixelsFromBuffer(p.buffer);val b=if(padded==w)source else Bitmap.createBitmap(source,0,0,w,h)
+    if(im!=null){try{if(running&&!suspended){val token=generation;if(token!=seenGeneration){engine=Engine(latencyMs/1000.0);seenGeneration=token;entered=false;boot=SystemClock.elapsedRealtime();frameCount=0;totalNs=0L;windowStart=SystemClock.elapsedRealtimeNanos()};val p=im.planes[0];val b=PixelFrame(im.width,im.height,p.buffer,p.rowStride,p.pixelStride)
       val measureStart=SystemClock.elapsedRealtimeNanos()
-      val t=SystemClock.elapsedRealtimeNanos()/1e9;val result=detector.detect(b,t);val catchResult=if(result.visual==Visual.READY)resultDetector.detect(b) else CatchResult.UNKNOWN;if(result.visual!=Visual.UNKNOWN)entered=true;val action=if(!entered && SystemClock.elapsedRealtime()-boot<15000) null else engine.step(t,result.visual,result.sample);if(b!==source)b.recycle();val now=SystemClock.elapsedRealtimeNanos();frameCount++;totalNs+=now-measureStart;if(now-windowStart>=1_000_000_000L){val rate=frameCount*1e9/(now-windowStart);val ms=totalNs/1e6/frameCount;frameCount=0;totalNs=0;windowStart=now;main.post{if(running&&!suspended&&token==generation){fps=rate;recognitionMs=ms;refresh()}}}
+      val t=SystemClock.elapsedRealtimeNanos()/1e9;val result=detector.detect(b,t);val catchResult=if(result.visual==Visual.READY)resultDetector.detect(b) else CatchResult.UNKNOWN;if(result.visual!=Visual.UNKNOWN)entered=true;val action=if(!entered && SystemClock.elapsedRealtime()-boot<15000) null else engine.step(t,result.visual,result.sample);val now=SystemClock.elapsedRealtimeNanos();frameCount++;totalNs+=now-measureStart;if(now-windowStart>=1_000_000_000L){val rate=frameCount*1e9/(now-windowStart);val ms=totalNs/1e6/frameCount;frameCount=0;totalNs=0;windowStart=now;main.post{if(running&&!suspended&&token==generation){fps=rate;recognitionMs=ms;refresh()}}}
       if(engine.paused){main.post{if(token==generation)pauseRun("Tela desconhecida ou tempo limite")}} else if(action!=null||catchResult!=CatchResult.UNKNOWN){main.post{if(running&&!suspended&&token==generation){if(pending&&catchResult!=CatchResult.UNKNOWN){caught++;if(catchResult==CatchResult.PERFECT)perfect++;pending=false;refresh()};if(action!=null){if(action==Action.CAST)closePending();if(TouchService.instance?.tap(game,w*.5f,h*(678f/1080f))==true){if(action==Action.PULL){closePending();pulls++;pending=true}else casts++;refresh()}else pauseRun("Toque não autorizado ou jogo fora de foco")}}}}
     }}catch(e:Exception){running=false;main.post{stopSelf()}}finally{im.close()}}
    },handler)
