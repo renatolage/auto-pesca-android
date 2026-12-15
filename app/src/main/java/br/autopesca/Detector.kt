@@ -1,19 +1,14 @@
 package br.autopesca
-import android.graphics.Bitmap
 import android.graphics.Color
 import kotlin.math.roundToInt
 class Detector {
  data class Result(val visual:Visual,val sample:Sample?=null)
  private var width=0;private var height=0
  private val xs=IntArray(2340);private val ys=IntArray(1080)
- private var pixels=IntArray(0)
- fun detect(b:Bitmap,t:Double):Result {
+ fun detect(b:PixelFrame,t:Double):Result {
   if(width!=b.width||height!=b.height){width=b.width;height=b.height;for(x in xs.indices)xs[x]=(x*width/2340.0).roundToInt().coerceIn(0,width-1);for(y in ys.indices)ys[y]=(y*height/1080.0).roundToInt().coerceIn(0,height-1)}
-  val left=xs[600];val top=ys[188];val rw=xs[1739]-left+1;val rh=ys[709]-top+1
-  if(pixels.size<rw*rh)pixels=IntArray(rw*rh)
-  b.getPixels(pixels,0,rw,left,top,rw,rh)
   val hsv=FloatArray(3)
-  fun pixel(x:Int,y:Int):FloatArray {Color.colorToHSV(pixels[(ys[y]-top)*rw+xs[x]-left],hsv);return hsv}
+  fun pixel(x:Int,y:Int):FloatArray {Color.colorToHSV(b.getPixel(xs[x],ys[y]),hsv);return hsv}
   fun ratio(x0:Int,x1:Int,y0:Int,y1:Int,p:(FloatArray)->Boolean):Double {var n=0;var k=0;for(y in y0 until y1 step 4)for(x in x0 until x1 step 4){n++;if(p(pixel(x,y)))k++};return k.toDouble()/n}
   if(ratio(600,1700,188,202){it[0] in 24f..80f&&it[1]>70/255f&&it[2]>110/255f}<.15 || ratio(610,1730,490,550){it[0] in 180f..250f&&it[1]>60/255f}<.25)return Result(Visual.UNKNOWN)
   var green=false;var a0=-1;var a1=-1;var c0=-1;var c1=-1
