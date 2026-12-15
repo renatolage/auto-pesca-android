@@ -1,5 +1,4 @@
 package br.autopesca
-import android.graphics.Bitmap
 import android.graphics.Color
 import kotlin.math.roundToInt
 enum class CatchResult { NORMAL, PERFECT, UNKNOWN }
@@ -20,7 +19,7 @@ class ResultDetector {
 "00110000000001111100001111100000011110000011110000011111100",
 "00110000000001111100001111100000011110000011110000011111100",
 "00000000000000000000000000000000000000000000000000000000000")
- fun detect(b:Bitmap):CatchResult {
+ fun detect(b:PixelFrame):CatchResult {
   fun score(x:Int):Double {
    var both=0;var either=0
    for(r in rows.indices)for(c in rows[r].indices){
