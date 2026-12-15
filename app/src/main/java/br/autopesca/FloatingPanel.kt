@@ -1,0 +1,27 @@
+package br.autopesca
+import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.*
+class FloatingPanel(private val ctx:Context,private val wm:WindowManager,private val w:Int,private val h:Int,private val toggle:()->Unit,private val stop:()->Unit){
+ private fun dp(n:Int)=(n*ctx.resources.displayMetrics.density).toInt()
+ private val root=LinearLayout(ctx).apply{orientation=1;setBackgroundColor(0xff20252a.toInt());setPadding(dp(6),dp(4),dp(6),dp(4))}
+ private val params=WindowManager.LayoutParams(dp(170),-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT}
+ private val header=TextView(ctx).apply{text="Auto Pesca";setTextColor(Color.WHITE)}
+ private val details=TextView(ctx).apply{setTextColor(Color.WHITE);textSize=11f}
+ private val control=Button(ctx).apply{text="Iniciar";setOnClickListener{toggle()}}
+ private var attached=false
+ fun show(){
+  root.addView(header);root.addView(details);root.addView(control)
+  root.addView(Button(ctx).apply{text="Minimizar / expandir";textSize=10f;setOnClickListener{details.visibility=if(details.visibility==0)8 else 0}})
+  root.addView(Button(ctx).apply{text="Parar";setOnClickListener{stop()}})
+  var sx=0f;var sy=0f;var ox=0;var oy=0
+  header.setOnTouchListener{_,e->when(e.actionMasked){MotionEvent.ACTION_DOWN->{sx=e.rawX;sy=e.rawY;ox=params.x;oy=params.y;true};MotionEvent.ACTION_MOVE->{params.x=(ox+(e.rawX-sx).toInt()).coerceIn(0,(w-root.width).coerceAtLeast(0));params.y=(oy+(e.rawY-sy).toInt()).coerceIn(0,(h-root.height).coerceAtLeast(0));if(attached)wm.updateViewLayout(root,params);true};MotionEvent.ACTION_UP->true;else->false}}
+  wm.addView(root,params);attached=true
+ }
+ fun refresh(active:Boolean,pulls:Int,casts:Int,latency:Int){header.text=if(active)"Auto Pesca • ativo" else "Auto Pesca • pausa";control.text=if(active)"Pausar" else "Iniciar";details.text="Puxadas: $pulls | Lanç.: $casts\nLatência: $latency ms\nCapturas: não verificadas"}
+ fun close(){if(attached){attached=false;try{wm.removeView(root)}catch(_:Exception){}}}
+}
