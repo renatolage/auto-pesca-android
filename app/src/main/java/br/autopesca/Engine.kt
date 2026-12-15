@@ -5,7 +5,7 @@ import java.util.ArrayDeque
 enum class Visual { ACTIVE, READY, WAIT, UNKNOWN, TRANSITION }
 enum class Action { CAST, PULL }
 data class Sample(val t:Double,val x:Double,val lo:Double,val hi:Double)
-class Engine(private val delay:Double=.05) {
+class Engine(var delay:Double=.05) {
  var paused=false; private set
  private var state="INITIAL"; private var candidate=Visual.UNKNOWN; private var count=0; private var start=0.0
  private var fired=false; private val history=ArrayDeque<Sample>()
