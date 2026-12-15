@@ -26,6 +26,8 @@ jobs:
         run: |
           command -v sdkmanager
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Run engine regression tests
+        run: gradle :app:testDebugUnitTest
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
