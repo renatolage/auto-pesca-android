@@ -22,6 +22,6 @@ class FloatingPanel(private val ctx:Context,private val wm:WindowManager,private
   header.setOnTouchListener{_,e->when(e.actionMasked){MotionEvent.ACTION_DOWN->{sx=e.rawX;sy=e.rawY;ox=params.x;oy=params.y;true};MotionEvent.ACTION_MOVE->{params.x=(ox+(e.rawX-sx).toInt()).coerceIn(0,(w-root.width).coerceAtLeast(0));params.y=(oy+(e.rawY-sy).toInt()).coerceIn(0,(h-root.height).coerceAtLeast(0));if(attached)wm.updateViewLayout(root,params);true};MotionEvent.ACTION_UP->true;else->false}}
   wm.addView(root,params);attached=true
  }
- fun refresh(active:Boolean,pulls:Int,casts:Int,latency:Int){header.text=if(active)"Auto Pesca • ativo" else "Auto Pesca • pausa";control.text=if(active)"Pausar" else "Iniciar";details.text="Puxadas: $pulls | Lanç.: $casts\nLatência: $latency ms\nCapturas: não verificadas"}
+ fun refresh(active:Boolean,pulls:Int,casts:Int,latency:Int,caught:Int=0,perfect:Int=0,unknown:Int=0,reason:String=""){header.text=if(active)"Auto Pesca • ativo" else "Auto Pesca • pausa";control.text=if(active)"Pausar" else "Iniciar";details.text="Puxadas: $pulls | Lanç.: $casts\nLatência: $latency ms\nCapturas: $caught | Perfeitas: $perfect\nSem confirmação: $unknown\n$reason"}
  fun close(){if(attached){attached=false;try{wm.removeView(root)}catch(_:Exception){}}}
 }
