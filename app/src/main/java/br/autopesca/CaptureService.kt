@@ -17,10 +17,13 @@ class CaptureService:Service(){
  private var latencyMs=50;private var panel:FloatingPanel?=null;private var pulls=0;private var casts=0
  private var caught=0;private var perfect=0;private var unknown=0
  private var pending=false;private var reason=""
- private fun refresh(){panel?.refresh(!suspended,pulls,casts,latencyMs,caught,perfect,unknown,reason)}
+ private var activeSince=0L;private var activeTotal=0L
+ private var fps=0.0;private var recognitionMs=0.0
+ private fun activeMillis()=activeTotal+if(activeSince!=0L)SystemClock.elapsedRealtime()-activeSince else 0L
+ private fun refresh(){panel?.refresh(!suspended,pulls,casts,latencyMs,caught,perfect,unknown,reason,fps,recognitionMs,activeMillis())}
  private fun closePending(){if(pending){unknown++;pending=false}}
- private fun pauseRun(why:String="Pausa manual"){suspended=true;generation++;closePending();reason=why;refresh()}
- private fun resumeRun(){generation++;suspended=false;reason="";refresh()}
+ private fun pauseRun(why:String="Pausa manual"){suspended=true;generation++;if(activeSince!=0L){activeTotal+=SystemClock.elapsedRealtime()-activeSince;activeSince=0L};closePending();reason=why;refresh()}
+ private fun resumeRun(){generation++;activeSince=SystemClock.elapsedRealtime();suspended=false;reason="";refresh()}
  override fun onBind(i:Intent?)=null
  override fun onStartCommand(i:Intent?,flags:Int,id:Int):Int {
   if(i?.action=="STOP"){suspended=true;running=false;stopSelf();return START_NOT_STICKY};if(running)return START_NOT_STICKY
@@ -37,13 +40,15 @@ class CaptureService:Service(){
    projection!!.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopSelf()}},main)
    worker=HandlerThread("fish-vision").apply{start()};val handler=Handler(worker!!.looper)
    reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);val detector=Detector();val resultDetector=ResultDetector();var engine=Engine();var seenGeneration=-1;var entered=false;var boot=SystemClock.elapsedRealtime();running=true
+   var raw:Bitmap?=null;var frameCount=0;var totalNs=0L;var windowStart=SystemClock.elapsedRealtimeNanos()
    latencyMs=i?.getIntExtra("latency",50)?.coerceIn(0,150)?:50
    panel=FloatingPanel(this,wm,w,h,{if(suspended)resumeRun() else pauseRun()},{suspended=true;running=false;stopSelf()})
    panel!!.show();refresh()
    reader!!.setOnImageAvailableListener({r->
     val im=try{r.acquireLatestImage()}catch(e:Exception){null}
-    if(im!=null){try{if(running&&!suspended){val token=generation;if(token!=seenGeneration){engine=Engine(latencyMs/1000.0);seenGeneration=token;entered=false;boot=SystemClock.elapsedRealtime()};val p=im.planes[0];val padded=p.rowStride/p.pixelStride;val raw=Bitmap.createBitmap(padded,h,Bitmap.Config.ARGB_8888);raw.copyPixelsFromBuffer(p.buffer);val b=Bitmap.createBitmap(raw,0,0,w,h)
-      val t=SystemClock.elapsedRealtimeNanos()/1e9;val result=detector.detect(b,t);val catchResult=if(result.visual==Visual.READY)resultDetector.detect(b) else CatchResult.UNKNOWN;if(result.visual!=Visual.UNKNOWN)entered=true;val action=if(!entered && SystemClock.elapsedRealtime()-boot<15000) null else engine.step(t,result.visual,result.sample);if(b!==raw)b.recycle();raw.recycle()
+    if(im!=null){try{if(running&&!suspended){val token=generation;if(token!=seenGeneration){engine=Engine(latencyMs/1000.0);seenGeneration=token;entered=false;boot=SystemClock.elapsedRealtime();frameCount=0;totalNs=0L;windowStart=SystemClock.elapsedRealtimeNanos()};val p=im.planes[0];val padded=p.rowStride/p.pixelStride;if(raw?.width!=padded){raw?.recycle();raw=Bitmap.createBitmap(padded,h,Bitmap.Config.ARGB_8888)};val source=raw!!;p.buffer.rewind();source.copyPixelsFromBuffer(p.buffer);val b=if(padded==w)source else Bitmap.createBitmap(source,0,0,w,h)
+      val measureStart=SystemClock.elapsedRealtimeNanos()
+      val t=SystemClock.elapsedRealtimeNanos()/1e9;val result=detector.detect(b,t);val catchResult=if(result.visual==Visual.READY)resultDetector.detect(b) else CatchResult.UNKNOWN;if(result.visual!=Visual.UNKNOWN)entered=true;val action=if(!entered && SystemClock.elapsedRealtime()-boot<15000) null else engine.step(t,result.visual,result.sample);if(b!==source)b.recycle();val now=SystemClock.elapsedRealtimeNanos();frameCount++;totalNs+=now-measureStart;if(now-windowStart>=1_000_000_000L){val rate=frameCount*1e9/(now-windowStart);val ms=totalNs/1e6/frameCount;frameCount=0;totalNs=0;windowStart=now;main.post{if(running&&!suspended&&token==generation){fps=rate;recognitionMs=ms;refresh()}}}
       if(engine.paused){main.post{if(token==generation)pauseRun("Tela desconhecida ou tempo limite")}} else if(action!=null||catchResult!=CatchResult.UNKNOWN){main.post{if(running&&!suspended&&token==generation){if(pending&&catchResult!=CatchResult.UNKNOWN){caught++;if(catchResult==CatchResult.PERFECT)perfect++;pending=false;refresh()};if(action!=null){if(action==Action.CAST)closePending();if(TouchService.instance?.tap(game,w*.5f,h*(678f/1080f))==true){if(action==Action.PULL){closePending();pulls++;pending=true}else casts++;refresh()}else pauseRun("Toque não autorizado ou jogo fora de foco")}}}}
     }}catch(e:Exception){running=false;main.post{stopSelf()}}finally{im.close()}}
    },handler)
