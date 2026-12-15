@@ -66,7 +66,7 @@ class MainActivity: Activity() {
   scroll.addView(layout);setContentView(scroll)
   fun label(s:String,size:Float=14f){layout.addView(TextView(this).apply{text=s;textSize=size;setPadding(0,dp(6),0,dp(6))})}
   fun button(s:String,action:()->Unit):Button=Button(this).apply{text=s;isAllCaps=false;setOnClickListener{action()};layout.addView(this,ViewGroup.LayoutParams(-1,-2))}
-  label("Auto Pesca  •  v0.5",24f)
+  label("Auto Pesca  •  v0.7",24f)
   label("Selecione o jogo autorizado. A captura começa pausada.")
   chosen=button("Selecionar jogo instalado"){choose()}
   updateSelection()
