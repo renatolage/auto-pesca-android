@@ -48,7 +48,7 @@ class MainActivity: Activity() {
   }
   filter("")
   val dialog=AlertDialog.Builder(this).setTitle("Selecione o jogo").setView(body).setNegativeButton("Cancelar",null).create()
-  list.setOnItemClickListener{_,_,position,_->filtered.getOrNull(position)?.let{selected=it.pkg;getPreferences(0).edit().putString("game",selected).apply();updateSelection();dialog.dismiss()}}
+  list.setOnItemClickListener{_,_,position,_->filtered.getOrNull(position)?.let{selected=it.pkg;getPreferences(0).edit().putString("game",selected).apply();updateSelection();if(::latency.isInitialized)latency.setText(SessionStore(this).latency(selected,50).toString());dialog.dismiss()}}
   search.addTextChangedListener(object:TextWatcher{
    override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
    override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){filter(s.toString())}
@@ -66,12 +66,12 @@ class MainActivity: Activity() {
   scroll.addView(layout);setContentView(scroll)
   fun label(s:String,size:Float=14f){layout.addView(TextView(this).apply{text=s;textSize=size;setPadding(0,dp(6),0,dp(6))})}
   fun button(s:String,action:()->Unit):Button=Button(this).apply{text=s;isAllCaps=false;setOnClickListener{action()};layout.addView(this,ViewGroup.LayoutParams(-1,-2))}
-  label("Auto Pesca  •  v0.7",24f)
+  label("Auto Pesca  •  v0.8",24f)
   label("Selecione o jogo autorizado. A captura começa pausada.")
   chosen=button("Selecionar jogo instalado"){choose()}
   updateSelection()
   label("Compensação de latência (0–150 ms)")
-  latency=EditText(this).apply{inputType=2;setSingleLine();setText(getPreferences(0).getInt("latency",50).toString())}
+  latency=EditText(this).apply{inputType=2;setSingleLine();setText(SessionStore(this@MainActivity).latency(selected,getPreferences(0).getInt("latency",50)).toString())}
   layout.addView(latency)
   permissions=TextView(this).apply{textSize=13f;setPadding(0,dp(8),0,dp(8))}
   layout.addView(permissions)
@@ -87,6 +87,10 @@ class MainActivity: Activity() {
    getPreferences(0).edit().putString("game",selected).putInt("latency",ms).apply()
    startActivityForResult(captureIntent(),7)
   }.setTextColor(Color.rgb(110,220,150))
+  button("Histórico local"){
+   val rows=SessionStore(this).history();val sb=StringBuilder();for(i in 0 until rows.length()){val r=rows.getJSONObject(i);sb.append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.optLong("start")))).append("\n").append("Latência: ").append(r.optInt("latency")).append(" ms | Produção: ").append(r.optInt("perfect")).append("/").append(r.optInt("pulls")).append(" perfeitas | Calibração: ").append(r.optInt("cal_perfect")).append("/").append(r.optInt("cal_pulls")).append("\n\n")};AlertDialog.Builder(this).setTitle("Histórico das sessões").setMessage(sb.toString().ifBlank{"Sem sessões encerradas"}).setPositiveButton("Fechar",null).show()
+  }
+  button("Diagnóstico local"){val content=SessionStore(this).diagnosticText();AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(content.takeLast(12000).ifBlank{"Ative o diagnóstico pelo painel."}).setPositiveButton("Fechar",null).setNeutralButton("Copiar"){_,_->getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Diagnóstico Auto Pesca",content))}.show()}
   button("Parar"){stopService(Intent(this,CaptureService::class.java))}
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),8)
  }
